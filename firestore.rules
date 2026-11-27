@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Mubaligh = akun yang punya dokumen mubaligh/{uid}. Daftar ini hanya diisi lewat Console.
+    function isTeacher() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/mubaligh/$(request.auth.uid));
+    }
+
+    match /mubaligh/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Daftar perubahan untuk pembaca. Isi draf tidak pernah ditulis ke sini.
+    match /umpan/{id} {
+      allow read: if true;
+      allow create, update: if isTeacher();
+    }
+
+    match /topik/{id} {
+      allow read: if true;
+      allow write: if isTeacher();
+    }
+
+    match /nasehat/{id} {
+      allow read: if (resource.data.published == true && resource.data.deleted == false)
+        || isTeacher();
+      // Hapus permanen tidak diizinkan; aplikasi hanya menandai "deleted".
+      allow create, update: if isTeacher()
+        && request.resource.data.published is bool
+        && request.resource.data.deleted is bool;
+    }
+  }
+}

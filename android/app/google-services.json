@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "945580102924",
+    "project_id": "nasehatku",
+    "storage_bucket": "nasehatku.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:945580102924:android:39a7d821d1646f09042529",
+        "android_client_info": {
+          "package_name": "id.nasehatKu.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDkfiuORyudXqql-ySd01H36M_pOy22FA8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
