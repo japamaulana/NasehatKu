@@ -34,6 +34,8 @@ Future<void> main() async {
   );
 }
 
+final _messenger = GlobalKey<ScaffoldMessengerState>();
+
 class NasehatApp extends StatelessWidget {
   const NasehatApp({
     super.key,
@@ -47,24 +49,29 @@ class NasehatApp extends StatelessWidget {
   final Duration splash;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'NasehatKu',
-    debugShowCheckedModeBanner: false,
-    // Teks bawaan (halaman lisensi, tombol kembali, dll.) dalam bahasa Indonesia.
-    locale: const Locale('id'),
-    supportedLocales: const [Locale('id')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: appTheme(),
-    // Di layar lebar (web), lebar aplikasi dibatasi seperti HP.
-    builder: (context, child) => ColoredBox(
-      color: sand,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: child,
+  Widget build(BuildContext context) {
+    store.onLateError = (message) =>
+        _messenger.currentState?.showSnackBar(SnackBar(content: Text(message)));
+    return MaterialApp(
+      scaffoldMessengerKey: _messenger,
+      title: 'NasehatKu',
+      debugShowCheckedModeBanner: false,
+      // Teks bawaan (halaman lisensi, tombol kembali, dll.) dalam bahasa Indonesia.
+      locale: const Locale('id'),
+      supportedLocales: const [Locale('id')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: appTheme(),
+      // Di layar lebar (web), lebar aplikasi dibatasi seperti HP.
+      builder: (context, child) => ColoredBox(
+        color: sand,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: child,
+          ),
         ),
       ),
-    ),
-    home: SplashGate(store: store, minimum: splash),
-  );
+      home: SplashGate(store: store, minimum: splash),
+    );
+  }
 }

@@ -8,7 +8,7 @@ import 'theme.dart';
 import 'widgets.dart';
 
 /// Samakan dengan `version` di pubspec.yaml setiap rilis.
-const appVersion = '1.0.1';
+const appVersion = '1.0.2';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.store});
@@ -370,7 +370,8 @@ class _HomePageState extends State<HomePage> {
     return IconButton(
       tooltip: tooltip,
       isSelected: active,
-      visualDensity: VisualDensity.compact,
+      // Ukuran sentuh 48dp, juga di web desktop yang bawaannya lebih rapat.
+      visualDensity: VisualDensity.standard,
       style: IconButton.styleFrom(
         backgroundColor: active ? Colors.white : Colors.transparent,
         foregroundColor: active ? ink : muted,

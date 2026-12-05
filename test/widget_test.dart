@@ -14,6 +14,9 @@ class MemoryBackend implements Backend {
   final itemMap = <String, Nasehat>{};
   Account current = const Account(Role.signedOut);
   bool rejectWrites = false;
+
+  /// Jika diisi, tulisan menunggu ini dulu, seperti jaringan yang lambat.
+  Future<void>? hold;
   final feed = <String, (DateTime, Change)>{};
   int delivered = 0;
   var _clock = DateTime(2026);
@@ -71,6 +74,7 @@ class MemoryBackend implements Backend {
   }
 
   Future<void> _apply(void Function() change) async {
+    if (hold != null) await hold;
     if (rejectWrites) throw StateError('ditolak');
     change();
     _changes.add(null);
@@ -137,6 +141,34 @@ void main() {
       expect(store.published, isEmpty);
     },
   );
+
+  test('angka Arab tidak ikut terbuang saat mencari', () {
+    expect(normalize('صَدَقَةٌ'), 'صدقة');
+    expect(normalize('ayat ٢٥'), 'ayat ٢٥');
+  });
+
+  testWidgets('penolakan yang datang belakangan tetap diberitahukan', (
+    tester,
+  ) async {
+    final backend = MemoryBackend();
+    final store = Store(backend, await SharedPreferences.getInstance());
+    final slow = Completer<void>();
+    backend.hold = slow.future;
+    String? lateError;
+    store.onLateError = (message) => lateError = message;
+
+    String? result = 'belum selesai';
+    store.saveTopic(Topic(id: 't', name: 'Zakat')).then((r) => result = r);
+    await tester.pump(const Duration(seconds: 5));
+    // Dianggap terantre, form boleh ditutup.
+    expect(result, isNull);
+    expect(lateError, isNull);
+
+    backend.rejectWrites = true;
+    slow.complete();
+    await tester.pump();
+    expect(lateError, isNotNull);
+  });
 
   test('penyimpanan yang ditolak menghasilkan pesan', () async {
     final backend = MemoryBackend()..rejectWrites = true;
@@ -262,6 +294,24 @@ void main() {
     await tap(find.byTooltip('Kembali'));
 
     await tap(find.text('Tulis nasehat baru'));
+
+    // Topik yang sedang dipilih lalu dihapus: form tidak rusak dan minta pilih ulang.
+    await tap(find.text('Tambah atau ubah topik'));
+    await tester.enterText(find.byKey(const Key('topicName')), 'Sementara');
+    await tap(find.text('Tambah topik'));
+    await tap(find.byTooltip('Kembali'));
+    await tap(find.byType(DropdownButtonFormField<String>));
+    await tap(find.text('Sementara').last);
+    await tap(find.text('Tambah atau ubah topik'));
+    // Urutan A-Z: "Sementara" di atas "Zakat".
+    await tap(find.byTooltip('Hapus topik').first);
+    await tap(find.byTooltip('Kembali'));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Sementara'), findsNothing);
+    await tester.enterText(find.byKey(const Key('title')), 'Tanpa topik');
+    await tap(find.text('Terbitkan'));
+    expect(find.text('Pilih topik dan isi judul dulu.'), findsOneWidget);
+
     await tap(find.byType(DropdownButtonFormField<String>));
     await tap(find.text('Zakat').last);
     await tester.enterText(find.byKey(const Key('title')), 'Zakat fitrah');

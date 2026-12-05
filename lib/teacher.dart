@@ -580,6 +580,9 @@ class _FormPageState extends State<FormPage> {
   final List<_DalilFields> _dalil = [];
   late final String _id;
   String? _topicId;
+
+  /// Naik setiap kali pilihan topik dikosongkan, agar dropdown dibuat ulang.
+  int _topicResets = 0;
   String? _error;
   bool _saving = false;
 
@@ -646,7 +649,9 @@ class _FormPageState extends State<FormPage> {
     final values = {
       for (final e in _fields.entries) e.key: e.value.text.trim(),
     };
-    if (_topicId == null || values['title']!.isEmpty) {
+    if (_topicId == null ||
+        widget.store.topic(_topicId!) == null ||
+        values['title']!.isEmpty) {
       setState(() => _error = 'Pilih topik dan isi judul dulu.');
       return null;
     }
@@ -710,16 +715,24 @@ class _FormPageState extends State<FormPage> {
           _group('Topik dan judul', [
             ListenableBuilder(
               listenable: widget.store,
-              builder: (context, _) => DropdownButtonFormField<String>(
-                initialValue: _topicId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Topik'),
-                items: [
-                  for (final t in widget.store.topics)
-                    DropdownMenuItem(value: t.id, child: Text(t.name)),
-                ],
-                onChanged: (v) => _topicId = v,
-              ),
+              builder: (context, _) {
+                // Topik terpilih bisa dihapus dari halaman topik saat form masih terbuka.
+                if (_topicId != null && widget.store.topic(_topicId!) == null) {
+                  _topicId = null;
+                  _topicResets++;
+                }
+                return DropdownButtonFormField<String>(
+                  key: ValueKey(_topicResets),
+                  initialValue: _topicId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Topik'),
+                  items: [
+                    for (final t in widget.store.topics)
+                      DropdownMenuItem(value: t.id, child: Text(t.name)),
+                  ],
+                  onChanged: (v) => _topicId = v,
+                );
+              },
             ),
             Align(
               alignment: Alignment.centerLeft,

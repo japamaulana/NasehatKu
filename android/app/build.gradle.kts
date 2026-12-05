@@ -51,13 +51,23 @@ android {
 
     buildTypes {
         release {
-            // Tanpa key.properties, build rilis memakai kunci debug agar tetap bisa dicoba.
+            // Kunci debug hanya agar konfigurasi tetap terbaca; build rilisnya dihentikan di bawah.
             signingConfig = if (keyProperties.isEmpty) {
                 signingConfigs.getByName("debug")
             } else {
                 signingConfigs.getByName("release")
             }
         }
+    }
+}
+
+// Build rilis tanpa key.properties akan bertanda tangan debug dan tidak bisa
+// memperbarui aplikasi yang sudah terpasang, jadi dihentikan di sini.
+gradle.taskGraph.whenReady {
+    if (keyProperties.isEmpty && allTasks.any { it.name.contains("Release") }) {
+        throw GradleException(
+            "android/key.properties tidak ditemukan. Build rilis butuh kunci nasehatku-release.jks."
+        )
     }
 }
 

@@ -6,12 +6,12 @@ const sand = Color(0xFFF4EAD8);
 const line = Color(0xFFE6DAC5);
 const ink = Color(0xFF2E241F);
 const ground = Color(0xFFFDF7EA);
-const muted = Color(0xFF7A6D61);
+const muted = Color(0xFF6B5E53);
 const onBrownMuted = Color(0xFFE6D8CD);
 const danger = Color(0xFFA12622);
 
 /// Aksen terakota untuk tautan kecil seperti "Lihat semua".
-const accent = Color(0xFFA8583A);
+const accent = Color(0xFF94492E);
 
 /// Krem lebih gelap untuk kartu sorotan.
 const tint = Color(0xFFF1E3CF);

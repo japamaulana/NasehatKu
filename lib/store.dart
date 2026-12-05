@@ -8,9 +8,13 @@ import 'models.dart';
 import 'reader_cache.dart';
 
 /// Buang harakat dan seragamkan alif agar pencarian Arab tidak perlu persis.
+/// Angka Arab (U+0660 sampai U+0669) sengaja tidak ikut dibuang.
 String normalize(String text) => text
     .toLowerCase()
-    .replaceAll(RegExp('[ؐ-ؚـً-ٰٟۖ-ۭ]'), '')
+    .replaceAll(
+      RegExp('[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED]'),
+      '',
+    )
     .replaceAll(RegExp('[آأإٱ]'), 'ا')
     .trim();
 
@@ -57,6 +61,9 @@ class Store extends ChangeNotifier {
   StreamSubscription<List<Topic>>? _topicSub;
   StreamSubscription<List<Nasehat>>? _itemSub;
   Timer? _patience;
+
+  /// Dipanggil jika tulisan yang sudah dianggap terkirim ternyata ditolak server.
+  void Function(String message)? onLateError;
 
   Account account = const Account(Role.signedOut);
   bool loading = true;
@@ -218,6 +225,13 @@ class Store extends ChangeNotifier {
     try {
       await operation.timeout(const Duration(seconds: 4));
     } on TimeoutException {
+      // Tetap dipantau: penolakan yang datang belakangan harus diberitahukan.
+      operation.catchError((Object error) {
+        debugPrint('Gagal menyimpan (belakangan): $error');
+        onLateError?.call(
+          'Tulisan terakhir gagal tersimpan di server. Buka lagi dan simpan ulang.',
+        );
+      });
       return null;
     } catch (error) {
       debugPrint('Gagal menyimpan: $error');
