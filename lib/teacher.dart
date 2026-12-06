@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'backend.dart';
+import 'import_page.dart';
 import 'models.dart';
 import 'reader.dart';
 import 'store.dart';
@@ -247,6 +248,14 @@ class TeacherPage extends StatelessWidget {
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: OutlinedButton.icon(
+                onPressed: () => open(context, ImportPage(store: store)),
+                icon: const Icon(Icons.upload_file),
+                label: const Text('Isi dari file Word'),
+              ),
+            ),
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 24, 20, 4),
               child: SectionLabel('Tulisan per topik'),
@@ -338,25 +347,49 @@ class TopicWritingsPage extends StatelessWidget {
       final entries = store.writtenIn(topicId);
       return Scaffold(
         appBar: AppBar(title: Text(store.topic(topicId)?.name ?? 'Topik')),
-        body: ListView(
+        body: ReorderableListView.builder(
           padding: const EdgeInsets.only(bottom: 32),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: FilledButton.icon(
-                onPressed: () =>
-                    open(context, FormPage(store: store, topicId: topicId)),
-                icon: const Icon(Icons.add),
-                label: const Text('Tulis di topik ini'),
+          buildDefaultDragHandles: false,
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: FilledButton.icon(
+                  onPressed: () =>
+                      open(context, FormPage(store: store, topicId: topicId)),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Tulis di topik ini'),
+                ),
               ),
-            ),
-            if (entries.isEmpty)
-              const EmptyNote(
-                'Belum ada tulisan di topik ini.',
-                icon: Icons.edit_note,
-              ),
-            for (final (i, n) in entries.indexed)
-              ListRow(
+              if (entries.length > 1)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  child: Text(
+                    'Urutan ini sama dengan yang dilihat pembaca. Tahan dan '
+                    'geser tanda ≡ untuk mengubahnya.',
+                    style: TextStyle(color: muted, fontSize: 13, height: 1.5),
+                  ),
+                ),
+              if (entries.isEmpty)
+                const EmptyNote(
+                  'Belum ada tulisan di topik ini.',
+                  icon: Icons.edit_note,
+                ),
+            ],
+          ),
+          itemCount: entries.length,
+          onReorderItem: (from, to) {
+            final list = [...entries];
+            list.insert(to, list.removeAt(from));
+            report(context, store.reorder(list));
+          },
+          itemBuilder: (context, i) {
+            final n = entries[i];
+            return Material(
+              key: ValueKey(n.id),
+              color: ground,
+              child: ListRow(
                 number: i + 1,
                 title: n.title,
                 subtitle: n.summary,
@@ -370,11 +403,23 @@ class TopicWritingsPage extends StatelessWidget {
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () => moveToTrash(context, store, n),
                     ),
+                    if (entries.length > 1)
+                      ReorderableDragStartListener(
+                        index: i,
+                        child: const Tooltip(
+                          message: 'Geser untuk mengubah urutan',
+                          child: SizedBox.square(
+                            dimension: 48,
+                            child: Icon(Icons.drag_handle, color: muted),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 onTap: () => open(context, FormPage(store: store, existing: n)),
               ),
-          ],
+            );
+          },
         ),
       );
     },
@@ -616,6 +661,9 @@ class _FormPageState extends State<FormPage> {
 
   void _addDalil() => setState(() => _dalil.add(_DalilFields(const Dalil())));
 
+  void _moveDalil(int from, int to) =>
+      setState(() => _dalil.insert(to, _dalil.removeAt(from)));
+
   Future<void> _removeDalil(_DalilFields d) async {
     final number = _dalil.indexOf(d) + 1;
     if (!d.value.isEmpty) {
@@ -656,11 +704,16 @@ class _FormPageState extends State<FormPage> {
       return null;
     }
     setState(() => _error = null);
+    final existing = widget.existing;
     return Nasehat.fromJson({
       ...values,
       'id': _id,
       'topicId': _topicId,
       'published': published,
+      // Pindah topik atau tulisan baru: masuk paling bawah topiknya.
+      'order': existing != null && existing.topicId == _topicId
+          ? existing.order
+          : widget.store.nextOrder(_topicId!),
       'dalil': [
         for (final d in _dalil)
           if (!d.value.isEmpty) d.value.toJson(),
@@ -829,6 +882,20 @@ class _FormPageState extends State<FormPage> {
                             ),
                           ),
                         ),
+                        if (i > 0)
+                          IconButton(
+                            tooltip: 'Pindahkan dalil ${i + 1} ke atas',
+                            color: muted,
+                            icon: const Icon(Icons.arrow_upward),
+                            onPressed: () => _moveDalil(i, i - 1),
+                          ),
+                        if (i < _dalil.length - 1)
+                          IconButton(
+                            tooltip: 'Pindahkan dalil ${i + 1} ke bawah',
+                            color: muted,
+                            icon: const Icon(Icons.arrow_downward),
+                            onPressed: () => _moveDalil(i, i + 1),
+                          ),
                         if (_dalil.length > 1)
                           IconButton(
                             tooltip: 'Hapus dalil ${i + 1}',
@@ -855,16 +922,16 @@ class _FormPageState extends State<FormPage> {
                           const SizedBox(height: 12),
                           _input(
                             d.translation,
-                            'Terjemahan',
+                            'Artinya',
                             key: Key('translation_$i'),
                             long: true,
                           ),
                           const SizedBox(height: 12),
                           _input(
                             d.source,
-                            'Sumber dalil',
+                            'Riwayat',
                             key: Key('source_$i'),
-                            hint: 'Misalnya: HR. Bukhari dan Muslim',
+                            hint: 'Misalnya: HR Bukhari no. 8 atau QS. At-Taubah: 103',
                           ),
                           const SizedBox(height: 12),
                           _input(

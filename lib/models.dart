@@ -75,6 +75,7 @@ class Nasehat {
     this.practice = '',
     this.published = false,
     this.deleted = false,
+    this.order = 0,
   });
 
   final String id;
@@ -86,6 +87,9 @@ class Nasehat {
   final String practice;
   final bool published;
   final bool deleted;
+
+  /// Urutan di dalam topik, mulai dari 1. Nol berarti belum diatur (tulisan lama).
+  final int order;
 
   bool get hasArabic => dalil.any((d) => d.arabic.isNotEmpty);
 
@@ -100,8 +104,11 @@ class Nasehat {
       .map((d) => d.translation)
       .firstWhere((t) => t.isNotEmpty, orElse: () => explanation);
 
-  Nasehat copyWith({bool? deleted}) =>
-      Nasehat.fromJson({...toJson(), 'deleted': deleted ?? this.deleted});
+  Nasehat copyWith({bool? deleted, int? order}) => Nasehat.fromJson({
+    ...toJson(),
+    'deleted': deleted ?? this.deleted,
+    'order': order ?? this.order,
+  });
 
   factory Nasehat.fromJson(Map<String, dynamic> j) => Nasehat(
     id: j['id'],
@@ -113,6 +120,7 @@ class Nasehat {
     practice: j['practice'] ?? '',
     published: j['published'] ?? false,
     deleted: j['deleted'] ?? false,
+    order: (j['order'] as num?)?.toInt() ?? 0,
   );
 
   static List<Dalil> _readDalil(Map<String, dynamic> j) {
@@ -138,5 +146,6 @@ class Nasehat {
     'practice': practice,
     'published': published,
     'deleted': deleted,
+    'order': order,
   };
 }

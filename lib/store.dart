@@ -126,7 +126,16 @@ class Store extends ChangeNotifier {
 
   Future<void> signOut() => _backend.signOut();
 
-  static String newId() => DateTime.now().microsecondsSinceEpoch.toString();
+  static int _lastId = 0;
+
+  /// Unik walau dipanggil berkali-kali dalam satu milidetik (di web, jam hanya
+  /// sampai milidetik), misalnya saat menyimpan banyak nasehat dari file Word.
+  static String newId() {
+    var now = DateTime.now().microsecondsSinceEpoch;
+    if (now <= _lastId) now = _lastId + 1;
+    _lastId = now;
+    return '$now';
+  }
 
   List<Topic> get topics =>
       [..._topics]
@@ -140,8 +149,37 @@ class Store extends ChangeNotifier {
   List<Nasehat> get written =>
       _items.where((n) => !n.deleted).toList().reversed.toList();
 
+  /// Untuk mubaligh: draf dan terbit di satu topik, sesuai urutan yang diatur.
   List<Nasehat> writtenIn(String topicId) =>
-      written.where((n) => n.topicId == topicId).toList();
+      written.where((n) => n.topicId == topicId).toList()..sort(byOrder);
+
+  /// Urutan yang diatur mubaligh; tulisan lama tanpa urutan di belakang, A-Z.
+  static int byOrder(Nasehat a, Nasehat b) {
+    int key(Nasehat n) => n.order > 0 ? n.order : 1 << 30;
+    final byKey = key(a).compareTo(key(b));
+    return byKey != 0
+        ? byKey
+        : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+  }
+
+  /// Nomor urut untuk tulisan baru: paling bawah di topiknya.
+  int nextOrder(String topicId) =>
+      writtenIn(topicId).fold(0, (top, n) => n.order > top ? n.order : top) + 1;
+
+  /// Menyimpan urutan baru; hanya yang nomornya berubah yang ditulis.
+  Future<String?> reorder(List<Nasehat> ordered) async {
+    final changed = [
+      for (final (i, n) in ordered.indexed)
+        if (n.order != i + 1) n.copyWith(order: i + 1),
+    ];
+    // Langsung tampil tanpa menunggu server, agar daftar tidak melompat balik.
+    for (final n in changed) {
+      final at = _allItems.indexWhere((x) => x.id == n.id);
+      if (at >= 0) _allItems[at] = n;
+    }
+    notifyListeners();
+    return changed.isEmpty ? null : saveAll(changed);
+  }
 
   List<Nasehat> get trash => _items.where((n) => n.deleted).toList();
 
@@ -152,7 +190,7 @@ class Store extends ChangeNotifier {
       );
 
   List<Nasehat> inTopic(String topicId) =>
-      published.where((n) => n.topicId == topicId).toList();
+      published.where((n) => n.topicId == topicId).toList()..sort(byOrder);
 
   List<Nasehat> get favorites =>
       published.where((n) => _favorites.contains(n.id)).toList();
@@ -209,6 +247,9 @@ class Store extends ChangeNotifier {
       topicInUse(id) ? null : _write(_backend.deleteTopic(id));
 
   Future<String?> save(Nasehat nasehat) => _write(_backend.setItem(nasehat));
+
+  Future<String?> saveAll(List<Nasehat> items) =>
+      _write(_backend.setItems(items));
 
   Future<String?> setDeleted(Nasehat nasehat, bool deleted) =>
       save(nasehat.copyWith(deleted: deleted));

@@ -24,6 +24,12 @@ flutter test
 3. Web: `flutter build web --release` lalu `firebase deploy --only hosting --project nasehatku`.
 4. Aturan database: `firebase deploy --only firestore:rules --project nasehatku`.
 
+## Mengisi dari file Word
+
+Mubaligh bisa mengisi banyak nasehat sekaligus dari file Word (.docx) lewat Halaman mubaligh → Isi dari file Word. File dibaca di perangkat dan hasilnya selalu masuk sebagai draf.
+
+Bagikan `templates/Template-NasehatKu.docx` ke mubaligh. Judul paling atas menjadi topik, setiap judul nasehat menjadi satu nasehat, dan setiap kotak dalil berisi teks Arab, artinya, dan riwayat. Di Word versi komputer, dalil dan nasehat ditambah dengan tombol + di pojok kanan bawah kotaknya. PDF tidak didukung karena teks Arabnya rusak saat diambil.
+
 ## Mendaftarkan mubaligh
 
 Buat dokumen `mubaligh/{uid}` lewat Firebase Console. UID tampil di aplikasi saat akun yang belum terdaftar masuk.

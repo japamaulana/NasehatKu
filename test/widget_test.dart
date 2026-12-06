@@ -93,6 +93,14 @@ class MemoryBackend implements Backend {
   });
 
   @override
+  Future<void> setItems(List<Nasehat> items) => _apply(() {
+    for (final n in items) {
+      itemMap[n.id] = n;
+      _log(Change.ofItem(n));
+    }
+  });
+
+  @override
   Future<void> setItem(Nasehat n) => _apply(() {
     itemMap[n.id] = n;
     _log(Change.ofItem(n));
@@ -235,6 +243,55 @@ void main() {
     expect((await newStore(MemoryBackend())).lastRead?.id, 'n');
   });
 
+  test('urutan nasehat bisa diatur dan sama untuk mubaligh dan pembaca', () async {
+    final backend = MemoryBackend();
+    await backend.setTopic(Topic(id: 't', name: 'Zakat'));
+    for (final (id, title, order) in [
+      ('a', 'Zakat Fithrah', 2),
+      ('b', 'Kewajiban Zakat', 1),
+      ('c', 'Amil', 3),
+      ('d', 'Tulisan lama', 0),
+    ]) {
+      await backend.setItem(
+        Nasehat(
+          id: id,
+          topicId: 't',
+          title: title,
+          published: true,
+          order: order,
+        ),
+      );
+    }
+    final store = await newStore(backend);
+    // Pembaca: urutan nomor, bukan abjad; tulisan lama tanpa nomor di belakang.
+    expect(store.inTopic('t').map((n) => n.title), [
+      'Kewajiban Zakat',
+      'Zakat Fithrah',
+      'Amil',
+      'Tulisan lama',
+    ]);
+
+    await store.signIn('mubaligh@contoh.id', 'benar');
+    await pumpEventQueue();
+    expect(store.nextOrder('t'), 4);
+    final list = store.writtenIn('t');
+    // "Amil" digeser ke paling atas.
+    list.insert(0, list.removeAt(2));
+    expect(await store.reorder(list), isNull);
+    await pumpEventQueue();
+    expect(store.writtenIn('t').map((n) => n.title), [
+      'Amil',
+      'Kewajiban Zakat',
+      'Zakat Fithrah',
+      'Tulisan lama',
+    ]);
+    expect(store.writtenIn('t').map((n) => n.order), [1, 2, 3, 4]);
+
+    await store.signOut();
+    await pumpEventQueue();
+    expect(store.inTopic('t').first.title, 'Amil');
+  });
+
   test('ukuran huruf Arab tersimpan di perangkat', () async {
     final store = await seeded();
     expect(store.arabicSize, 0);
@@ -329,7 +386,12 @@ void main() {
       find.byKey(const Key('translation_1')),
       'Dalil kedua',
     );
+    await tap(find.byTooltip('Pindahkan dalil 2 ke atas'));
     await tap(find.text('Terbitkan'));
+    expect(store.written.single.dalil.map((d) => d.translation), [
+      'Dalil kedua',
+      'Dalil pertama',
+    ]);
     // Halaman mubaligh hanya menampilkan topik; judul ada di dalamnya.
     expect(find.text('Zakat fitrah'), findsNothing);
     await tap(find.text('Zakat'));

@@ -682,8 +682,13 @@ class TopicPage extends StatelessWidget {
               const EmptyNote('Belum ada nasehat di topik ini.')
             else
               CardList([
-                for (final n in entries)
-                  NasehatTile(store: store, nasehat: n, showTopic: false),
+                for (final (i, n) in entries.indexed)
+                  NasehatTile(
+                    store: store,
+                    nasehat: n,
+                    showTopic: false,
+                    number: i + 1,
+                  ),
               ]),
           ],
         );
@@ -699,11 +704,15 @@ class NasehatTile extends StatelessWidget {
     required this.store,
     required this.nasehat,
     this.showTopic = true,
+    this.number,
   });
 
   final Store store;
   final Nasehat nasehat;
   final bool showTopic;
+
+  /// Nomor urut di dalam topik; kosong di daftar lintas topik.
+  final int? number;
 
   @override
   Widget build(BuildContext context) {
@@ -713,9 +722,13 @@ class NasehatTile extends StatelessWidget {
     return InkWell(
       onTap: () => open(context, DetailPage(store: store, nasehat: n)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+        padding: EdgeInsets.fromLTRB(number == null ? 16 : 8, 12, 4, 12),
         child: Row(
           children: [
+            if (number != null) ...[
+              NumberBadge(number!),
+              const SizedBox(width: 8),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

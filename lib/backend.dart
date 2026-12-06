@@ -64,6 +64,9 @@ abstract class Backend {
   Future<void> setTopic(Topic topic);
   Future<void> deleteTopic(String id);
   Future<void> setItem(Nasehat nasehat);
+
+  /// Banyak nasehat sekaligus (impor, ubah urutan): berhasil atau gagal bersama.
+  Future<void> setItems(List<Nasehat> items);
 }
 
 class FirebaseBackend implements Backend {
@@ -202,6 +205,20 @@ class FirebaseBackend implements Backend {
     null,
     Change(Change.topic, id, null),
   );
+
+  @override
+  Future<void> setItems(List<Nasehat> items) async {
+    // Satu batch Firestore paling banyak 500 tulisan; tiap nasehat butuh dua.
+    for (var start = 0; start < items.length; start += 200) {
+      final batch = _db.batch();
+      for (final n in items.skip(start).take(200)) {
+        final change = Change.ofItem(n);
+        batch.set(_db.collection('nasehat').doc(n.id), n.toJson());
+        batch.set(_feed.doc(change.key), _entry(change));
+      }
+      await batch.commit();
+    }
+  }
 
   @override
   Future<void> setItem(Nasehat nasehat) => _write(
